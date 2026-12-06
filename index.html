@@ -165,14 +165,14 @@
     <button class="sbtn" id="showAllBtn" hidden>Show hidden</button>
     <button class="sbtn" id="recheckBtn" hidden>Re-check</button>
     <input id="dramaSearch" class="sinput" type="search" placeholder="Search dramas…" hidden>
-    <button class="sbtn" id="openWithBtn" title="Change which browser opens dramas">Opens in: Ask each time ▾</button></div>
+    <button class="sbtn" id="openWithBtn" title="Choose where dramas play">Opens in ▾</button></div>
   <div id="resume" class="resume" hidden></div>
   <div id="genreBar" class="genrebar" hidden><button class="sbtn" id="genreBack">‹ Back to browse</button><span class="gname"></span></div>
   <div id="rows" hidden></div>
   <div class="grid" id="grid"></div>
   <p class="hint">Works with a TV remote or keyboard: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>OK</kbd>/<kbd>Enter</kbd> to watch, <kbd>Back</kbd>/<kbd>Esc</kbd> to return. Number keys jump straight to a channel. When the app opens it checks every channel on your device and hides the ones that cannot play here; use <b>Show hidden</b> to see them anyway.</p>
 </main>
-<footer><span id="ver" style="float:right;opacity:.6">v3.9</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English 1+ hour full-length dramas from Jasmine Boardwalk Pictures, frogdrama, and Anise Stable Theater; Dailymotion doesn't allow its player on outside sites, so those open on Dailymotion. When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
+<footer><span id="ver" style="float:right;opacity:.6">v4.0</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English 1+ hour full-length dramas from Jasmine Boardwalk Pictures, frogdrama, and Anise Stable Theater; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
 
 <div id="probes" aria-hidden="true"></div>
 <div id="toast"></div>
@@ -183,6 +183,7 @@
     <div class="ptitle" id="ptitle"></div>
     <button class="pbtn" id="prevBtn" title="Previous channel">CH −</button>
     <button class="pbtn" id="nextBtn" title="Next channel">CH +</button>
+    <button class="pbtn" id="browserBtn" hidden title="Open this drama on Dailymotion in your backup browser">Open in browser</button>
     <button class="pbtn" id="fsBtn">Fullscreen</button>
   </div>
   <div id="frameWrap"></div>
@@ -270,9 +271,9 @@ function renderGrid(){
   visible().forEach((ch,i)=>{
     const b=document.createElement(ch.ext?"a":"button");
     if(ch.ext){ b.href=ch.ext; b.target="_blank"; b.rel="noopener"; b.style.textDecoration="none"; b.style.display="block";
-      b.addEventListener("click",ev=>{ ev.preventDefault(); rememberDrama(ch); openExternal(ch.ext); }); }
+      b.addEventListener("click",ev=>{ ev.preventDefault(); openDrama(ch); }); }
     b.className="card"+(ch.radio?" radio":"")+(ch.fm?" fm":"")+(ch.dm?" dm":"")+(ch.pick?" pickc":"")+(ch.chan?" chanc":"")+(ch.film?" dm filmc":""); b.dataset.i=CHANNELS.indexOf(ch);
-    b.innerHTML=`<span class="live">${ch.ext?"▶ DAILYMOTION":ch.noEmbed?"NO EMBED":ch.film?(ch.film.list?"PLAYLIST":ch.film.pl?"SERIES · "+ch.film.pl.length+" EPS":ch.cat==="Joanna"?"VIDEO":"FILM"):ch.pick?"★ PICK":ch.chan?"CHANNEL":ch.dm?"AI DRAMA":ch.fm?"ON AIR":ch.radio?"RADIO":"● LIVE"}</span>
+    b.innerHTML=`<span class="live">${ch.ext?"▶ AI DRAMA":ch.noEmbed?"NO EMBED":ch.film?(ch.film.list?"PLAYLIST":ch.film.pl?"SERIES · "+ch.film.pl.length+" EPS":ch.cat==="Joanna"?"VIDEO":"FILM"):ch.pick?"★ PICK":ch.chan?"CHANNEL":ch.dm?"AI DRAMA":ch.fm?"ON AIR":ch.radio?"RADIO":"● LIVE"}</span>
       <div class="tile" style="background:linear-gradient(135deg,${ch.c.join(",")})">${ch.logo?`<img class="logo" loading="lazy" src="${ch.logo}" alt="" onerror="this.remove()">`:""}${ch.dm?"":`<span>${ch.cat==="Joanna"&&!ch.logo?"♪ "+ch.n.split(" — ")[0]:ch.net}</span>`}</div>
       <div class="meta"><p class="name">${i+1}. ${ch.n}</p><p class="desc">${ch.d}</p></div>`;
     if(!ch.ext) b.onclick=()=>play(+b.dataset.i);
@@ -285,7 +286,7 @@ function focusCard(i){ const cards=[...grid.children]; if(cards[i]) cards[i].foc
 function play(i){
   curIdx=i; const ch=CHANNELS[i];
   $("#ptitle").textContent=`${ch.n} · ${ch.net}`;
-  stopRadio();
+  stopRadio(); setDramaBar(false);
   if(ch.fm){ playRadio(ch); player.classList.add("open"); $("#backBtn").focus(); wake(); return; }
   if(ch.film){
     const f=ch.film;
@@ -297,6 +298,7 @@ function play(i){
     if(f.ext){ setTimeout(()=>{ const b=document.getElementById("extBtn"); if(b) b.onclick=()=>openExternal(f.ext); },0); }
     player.classList.add("open"); $("#backBtn").focus(); wake(); return;
   }
+  if(ch.dm&&!ch.noEmbed){ watchDrama(ch); return; }
   if(ch.dm){
     if(ch.noEmbed){
       wrap.innerHTML=`<div class="offline"><h2>${ch.n}</h2><p>This uploader has turned off playback outside Dailymotion, so it can't play inside the app.</p>
@@ -320,12 +322,12 @@ function play(i){
   $("#backBtn").focus(); wake();
 }
 function closePlayer(){
-  stopRadio();
+  stopRadio(); setDramaBar(false);
   player.classList.remove("open"); wrap.innerHTML="";
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
-  const card=grid.querySelector(`[data-i="${curIdx}"]`); (card||grid.firstChild)?.focus();
+  const card=grid.querySelector(`[data-i="${curIdx}"]`)||document.querySelector(`#rows:not([hidden]) [data-i="${curIdx}"]`); (card||grid.firstChild)?.focus();
 }
-function zap(d){ const n=CHANNELS.length; let j=curIdx; for(let k=0;k<n;k++){ j=(j+d+n)%n; if(!CHANNELS[j].ext&&(showAll||!CHANNELS[j].bad)) break; } play(j); }
+function zap(d){ if(dramaOpen) return; const n=CHANNELS.length; let j=curIdx; for(let k=0;k<n;k++){ j=(j+d+n)%n; if(!CHANNELS[j].ext&&(showAll||!CHANNELS[j].bad)) break; } play(j); }
 
 $("#backBtn").onclick=closePlayer;
 $("#prevBtn").onclick=()=>zap(-1);
@@ -345,7 +347,7 @@ document.addEventListener("keydown",e=>{
     else if(k==="ChannelUp"||k==="PageUp"){e.preventDefault();zap(1);}
     else if(k==="ChannelDown"||k==="PageDown"){e.preventDefault();zap(-1);}
     else if(k==="ArrowLeft"||k==="ArrowRight"){
-      const btns=[...player.querySelectorAll(".pbtn")]; let i=btns.indexOf(document.activeElement);
+      const btns=[...player.querySelectorAll(".pbtn")].filter(b=>!b.hidden); let i=btns.indexOf(document.activeElement);
       i = i<0?0:(i+(k==="ArrowRight"?1:-1)+btns.length)%btns.length; btns[i].focus(); e.preventDefault();
     }
     return;
@@ -412,7 +414,7 @@ function showUnavailable(i,code){
 function markCards(){ grid.querySelectorAll(".card").forEach(c=>{
   const ch=CHANNELS[+c.dataset.i]; const l=c.querySelector(".live");
   if(ch.bad){ c.classList.add("bad"); l.textContent=ch.bad==="geo"?"BLOCKED HERE":"NOT LIVE NOW"; l.style.background="#555"; }
-  else { c.classList.remove("bad"); l.textContent=ch.ext?"▶ DAILYMOTION":ch.noEmbed?"NO EMBED":ch.film?(ch.film.list?"PLAYLIST":ch.film.pl?"SERIES · "+ch.film.pl.length+" EPS":ch.cat==="Joanna"?"VIDEO":"FILM"):ch.pick?"★ PICK":ch.chan?"CHANNEL":ch.dm?"AI DRAMA":ch.fm?"ON AIR":ch.radio?"RADIO":"● LIVE"; l.style.background=""; } }); }
+  else { c.classList.remove("bad"); l.textContent=ch.ext?"▶ AI DRAMA":ch.noEmbed?"NO EMBED":ch.film?(ch.film.list?"PLAYLIST":ch.film.pl?"SERIES · "+ch.film.pl.length+" EPS":ch.cat==="Joanna"?"VIDEO":"FILM"):ch.pick?"★ PICK":ch.chan?"CHANNEL":ch.dm?"AI DRAMA":ch.fm?"ON AIR":ch.radio?"RADIO":"● LIVE"; l.style.background=""; } }); }
 
 /* ---- Self-test: on this device, quietly try every channel and hide the ones that can't play here ---- */
 const PROBE_TTL=6*3600*1000, PROBE_KEY="pinoytv-probe-v1";
@@ -657,22 +659,46 @@ AI_FILMS.forEach(f=>{ const first=f.yt||f.pl[0];
   CHANNELS.push({n:f.n, net:f.pl?"SERIES":"FILM", cat:"AI Films", film:f, logo:`https://i.ytimg.com/vi/${first}/hqdefault.jpg`,
     d:`${f.len} · ${f.g} · ${f.by}`, c:["#1b1b2f","#e94560"]}); });
 
-/* ---- "Open with" chooser: Firefox / Brave / Chrome / default browser, remembered per device ---- */
+/* ---- Where dramas play, remembered per device: inside Pinoy TV, or handed to a browser that has an ad blocker.
+   The ad blocker has to live in a browser (a web page can't block ads itself), so the defaults follow where it can run:
+   - iPhone/iPad: Safari (uBlock Origin Lite only runs there). From the home-screen icon we jump to real Safari,
+     because the in-app sheet iOS opens links in doesn't run Safari extensions.
+   - Already in Firefox: play right here (uBlock Origin covers the embedded player).
+   - Anywhere else (e.g. Pinoy TV installed from Chrome on Android): Firefox. ---- */
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const IN_FIREFOX=!IS_IOS&&/Firefox\//.test(navigator.userAgent);
+const DEFAULT_BR=IS_IOS?"default":"firefox";                        // the browser to use when one is needed
+const DEFAULT_PLAY=IS_IOS?"default":IN_FIREFOX?"app":"firefox";     // what tapping a drama does
 const BROWSERS=[
+  {id:"app",     name:"Pinoy TV (play here)"},
   {id:"firefox", name:"Firefox", ios:u=>"firefox://open-url?url="+encodeURIComponent(u), pkg:"org.mozilla.firefox"},
   {id:"brave",   name:"Brave",   ios:u=>"brave://open-url?url="+encodeURIComponent(u),   pkg:"com.brave.browser"},
   {id:"chrome",  name:"Chrome",  ios:u=>"googlechromes://"+u.replace(/^https?:\/\//,""),  pkg:"com.android.chrome"},
-  {id:"default", name:"Default browser", ios:null, pkg:null},
+  {id:"default", name:IS_IOS?"Safari":"Default browser", ios:null, pkg:null},
 ];
 const OPENWITH_KEY="pinoytv-openwith";
 function getOpenWith(){ try{ return localStorage.getItem(OPENWITH_KEY)||""; }catch(e){ return ""; } }
 function setOpenWith(id){ try{ id?localStorage.setItem(OPENWITH_KEY,id):localStorage.removeItem(OPENWITH_KEY); }catch(e){} updateOpenWithBtn(); }
-function updateOpenWithBtn(){ const b=document.getElementById("openWithBtn"); if(!b) return; const cur=BROWSERS.find(x=>x.id===(getOpenWith()||"firefox")); b.textContent="Opens in: "+cur.name+" ▾"; }
+function dramaPlace(){ return getOpenWith()||DEFAULT_PLAY; }
+function extBrowser(){ const p=getOpenWith(); return BROWSERS.find(x=>x.id===(p&&p!=="app"?p:DEFAULT_BR)); }
+function updateOpenWithBtn(){ const b=document.getElementById("openWithBtn"); if(!b) return; const p=dramaPlace();
+  b.textContent="Opens in: "+(p==="app"?"Pinoy TV":BROWSERS.find(x=>x.id===p).name)+" ▾"; }
 let toastT; function toast(msg,ms){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),ms||2500); }
 function launchIn(br,url){
   const ua=navigator.userAgent;
   const isIOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   const isAndroid=/Android/.test(ua);
+  const standalone=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
+  if(br.id==="default"&&isIOS&&standalone){
+    // Home-screen app: a plain link opens in iOS's in-app browser sheet, where Safari extensions (uBlock Origin Lite) don't run.
+    // x-safari-https:// asks iOS to open real Safari instead (works on iOS 15, 17 and 18; not 16). If nothing happens, use the sheet.
+    let left=false; const onHide=()=>{left=true};
+    document.addEventListener("visibilitychange",onHide,{once:true}); window.addEventListener("pagehide",onHide,{once:true}); window.addEventListener("blur",onHide,{once:true});
+    location.href="x-safari-"+url;
+    setTimeout(()=>{ document.removeEventListener("visibilitychange",onHide);
+      if(!left){ window.open(url,"_blank","noopener")||(location.href=url); toast("For no ads, tap Share › Open in Safari",5000); } },1500);
+    return;
+  }
   if(br.id==="default"||(!isIOS&&!isAndroid)){ const w=window.open(url,"_blank","noopener"); if(!w) location.href=url; return; }
   toast("Opening in "+br.name+"…");
   if(isAndroid){
@@ -686,20 +712,20 @@ function launchIn(br,url){
   const t=Date.now(); location.href=br.ios(url);
   setTimeout(()=>{ document.removeEventListener("visibilitychange",onHide); if(!left&&Date.now()-t<2500){ setOpenWith("default"); toast(br.name+" isn't installed — using your default browser (change under \"Opens in\")",3500); window.open(url,"_blank","noopener")||(location.href=url); } },1500);
 }
-function openExternal(url){
-  // Firefox is the default when nothing has been chosen; Android/iOS fall back to the default browser if it isn't installed
-  const pref=BROWSERS.find(b=>b.id===(getOpenWith()||"firefox"));
-  launchIn(pref,url);
+function openExternal(url){ launchIn(extBrowser(),url); }   // Android/iOS fall back to the default browser if the chosen one isn't installed
+function openDrama(d){
+  if(dramaPlace()==="app"){ watchDrama(d); return; }
+  rememberDrama(d); openExternal(d.ext);
 }
 function showChooser(url){
   const sh=document.getElementById("sheet");
-  sh.innerHTML=`<div class="sheetbox" role="dialog" aria-label="Open with"><div class="sheett">Open with</div>
+  sh.innerHTML=`<div class="sheetbox" role="dialog" aria-label="Dramas open in"><div class="sheett">Dramas open in</div>
     ${BROWSERS.map(b=>`<button class="sheetbtn" data-id="${b.id}">${b.name}</button>`).join("")}
     <label class="sheetrem"><input type="checkbox" id="sheetRemember" checked> Remember my choice</label>
     <button class="sheetbtn ghost" id="sheetCancel">Cancel</button></div>`;
   sh.hidden=false;
   sh.querySelectorAll(".sheetbtn[data-id]").forEach(b=>b.onclick=()=>{ const br=BROWSERS.find(x=>x.id===b.dataset.id);
-    if(!url||document.getElementById("sheetRemember").checked) setOpenWith(br.id); sh.hidden=true; if(url) launchIn(br,url); else toast("Dramas will open in "+br.name); });
+    if(!url||document.getElementById("sheetRemember").checked) setOpenWith(br.id); sh.hidden=true; if(url&&br.id!=="app") launchIn(br,url); else toast(br.id==="app"?"Dramas will play inside Pinoy TV":"Dramas will open in "+br.name); });
   document.getElementById("sheetCancel").onclick=()=>{ sh.hidden=true; };
   sh.onclick=ev=>{ if(ev.target===sh) sh.hidden=true; };
   sh.querySelector(".sheetbtn").focus();
@@ -707,6 +733,34 @@ function showChooser(url){
 document.getElementById("openWithBtn").onclick=()=>showChooser(null);
 document.getElementById("genreBack").onclick=closeGenre;
 updateOpenWithBtn();
+
+/* ---- AI Drama plays inside the app in Dailymotion's own embedded player (these uploaders allow embedding).
+   An ad blocker in the browser Pinoy TV runs in (uBlock Origin Lite in Safari on iPhone/iPad, uBlock Origin in Firefox)
+   covers this player too, so dramas play here with no ads. ---- */
+let dramaOpen=false;
+function setDramaBar(on){
+  dramaOpen=on; $("#prevBtn").hidden=$("#nextBtn").hidden=on;
+  const b=$("#browserBtn"); b.hidden=!on;
+  if(on){ const br=extBrowser(); b.textContent=br.id==="default"&&!IS_IOS?"Open in browser":"Open in "+br.name; }
+}
+function watchDrama(d){
+  stopRadio(); rememberDrama(d); curIdx=CHANNELS.indexOf(d);
+  $("#ptitle").textContent=d.net?`${d.n} · ${d.net}`:d.n;
+  setDramaBar(true); $("#browserBtn").onclick=()=>{ wrap.innerHTML=""; openExternal(d.ext); };
+  wrap.innerHTML=`<iframe allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share" allowfullscreen
+    src="https://geo.dailymotion.com/player.html?video=${encodeURIComponent(d.dm)}&autoplay=1&mute=0&queue-enable=false"></iframe>`;
+  player.classList.add("open"); $("#backBtn").focus(); wake();
+  adBlockTip();
+}
+// The ad blocker has to live in the browser Pinoy TV is opened in (a web page can't block ads itself). Say how, once per device.
+function adBlockTip(){
+  try{ if(localStorage.getItem("pinoytv-adtip")) return; localStorage.setItem("pinoytv-adtip","1"); }catch(e){ return; }
+  const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  const msg=ios?"Seeing ads? Get uBlock Origin Lite (free, App Store), then turn it on in Settings › Apps › Safari › Extensions"
+    :/Firefox\//.test(ua)?"Seeing ads? Add uBlock Origin to Firefox and it blocks them right here"
+    :"Seeing ads? Add uBlock Origin Lite to this browser (or use Firefox with uBlock Origin) and it blocks them right here";
+  setTimeout(()=>toast(msg,7000),1500);
+}
 
 /* ---- Continue watching: remember the last few dramas opened on Dailymotion and offer to reopen them ---- */
 const RESUME_KEY="pinoytv-resume";
@@ -722,10 +776,10 @@ function renderResume(){
   const r=list[0]; const ago=Math.round((Date.now()-r.t)/60000);
   const when=ago<1?"just now":ago<60?`${ago} min ago`:ago<1440?`${Math.round(ago/60)} h ago`:`${Math.round(ago/1440)} d ago`;
   box.innerHTML=`<img src="${r.logo||""}" alt="" onerror="this.style.visibility='hidden'">
-    <div class="rtxt"><div class="rlab">CONTINUE WATCHING</div><div class="rttl">${r.n}</div><div class="rsub">Opened ${when} on Dailymotion${list.length>1?` · ${list.length-1} more recent`:""}</div></div>
+    <div class="rtxt"><div class="rlab">CONTINUE WATCHING</div><div class="rttl">${r.n}</div><div class="rsub">Watched ${when}${list.length>1?` · ${list.length-1} more recent`:""}</div></div>
     <div class="rbtns"><button class="rbtn" id="resumeGo">▶ Continue</button><button class="rbtn ghost" id="resumeClear" title="Remove">✕</button></div>`;
   box.hidden=false;
-  document.getElementById("resumeGo").onclick=()=>{ openExternal(r.url); r.t=Date.now(); saveResume(list); };
+  document.getElementById("resumeGo").onclick=()=>openDrama(dramaAll.find(x=>x.dm===r.id)||{n:r.n, net:"", dm:r.id, ext:r.url, logo:r.logo});
   document.getElementById("resumeClear").onclick=()=>{ saveResume(list.slice(1)); renderResume(); };
 }
 
@@ -744,7 +798,7 @@ function dramaCard(d,i,cls){
   const a=document.createElement("a"); a.className="dcard "+(cls||""); a.href=d.ext; a.target="_blank"; a.rel="noopener"; a.dataset.i=CHANNELS.indexOf(d);
   a.innerHTML=`<div class="dthumb"><img loading="lazy" src="${d.logo}" alt="" onerror="this.remove()"><span class="dlen">${fmtDur(d)}</span></div>
     <div class="dtitle">${d.n}</div><div class="dmeta">${d.net}</div>`;
-  a.addEventListener("click",ev=>{ ev.preventDefault(); rememberDrama(d); openExternal(d.ext); });
+  a.addEventListener("click",ev=>{ ev.preventDefault(); openDrama(d); });
   return a;
 }
 function renderDramaRows(){
@@ -755,8 +809,8 @@ function renderDramaRows(){
   const hero=document.createElement("section"); hero.className="hero";
   hero.innerHTML=`<img class="hbg" src="${h.logo}" alt=""><div class="hshade"></div>
     <div class="hinfo"><div class="hlab">NEW THIS WEEK</div><h2>${h.n}</h2><p>${fmtDur(h)} · ${h.net}</p>
-    <a class="hbtn" href="${h.ext}" target="_blank" rel="noopener">▶ Watch on Dailymotion</a></div>`;
-  hero.querySelector(".hbtn").addEventListener("click",ev=>{ ev.preventDefault(); rememberDrama(h); openExternal(h.ext); });
+    <a class="hbtn" href="${h.ext}" target="_blank" rel="noopener">▶ Watch</a></div>`;
+  hero.querySelector(".hbtn").addEventListener("click",ev=>{ ev.preventDefault(); openDrama(h); });
   rows.appendChild(hero);
   const groups=new Map([["Latest", list.slice(0,30)]]);
   const resume=loadResume(); if(resume.length) groups.set("Continue Watching", resume.map(r=>list.find(d=>d.dm===r.id)).filter(Boolean));
@@ -782,7 +836,7 @@ function showDramaView(){
 }
 
 /* ---- AI Drama catalog: Jasmine Boardwalk Pictures, frogdrama, and Anise Stable Theater on Dailymotion (> 1 hour).
-   Dailymotion no longer allows embedding on outside sites, so these cards open the video on Dailymotion (app or site) instead of playing in-app. ---- */
+   Tapping a card goes through openDrama: in-app player or a browser, per "Opens in". ---- */
 const DM_SOURCES=[{file:"jasmine.json",owner:"Jasmine Boardwalk Pictures"},{file:"frogdrama.json",owner:"frogdrama"},{file:"anise.json",owner:"Anise Stable Theater"}];
 let dramaAll=[], dramaQuery="", dramaGenre="";
 async function loadDramaCatalog(){
@@ -796,7 +850,7 @@ async function loadDramaCatalog(){
   }
   all.sort((a,b)=>b.created-a.created); dramaAll=all;
   applyDramaFilter();
-  setDramaStatus(all.length?`${all.length} dramas · tap one to watch on Dailymotion${errs.length?" · "+errs.join("; "):""}`:"Couldn't load the drama catalog ("+errs.join("; ")+").");
+  setDramaStatus(all.length?`${all.length} dramas · tap one to watch${errs.length?" · "+errs.join("; "):""}`:"Couldn't load the drama catalog ("+errs.join("; ")+").");
 }
 function applyDramaFilter(){
   for(let i=CHANNELS.length-1;i>=0;i--) if(CHANNELS[i].dm) CHANNELS.splice(i,1);
@@ -811,7 +865,7 @@ function applyDramaFilter(){
 function openGenre(name){ dramaGenre=name; dramaQuery=""; document.getElementById("dramaSearch").value=""; applyDramaFilter(); window.scrollTo({top:0}); focusCard(0); }
 function closeGenre(){ dramaGenre=""; applyDramaFilter(); }
 document.getElementById("dramaSearch").addEventListener("input",e=>{ dramaQuery=e.target.value; applyDramaFilter();
-  setDramaStatus(dramaQuery?`${CHANNELS.filter(c=>c.dm).length} matches`:`${dramaAll.length} dramas · tap one to watch on Dailymotion`); });
+  setDramaStatus(dramaQuery?`${CHANNELS.filter(c=>c.dm).length} matches`:`${dramaAll.length} dramas · tap one to watch`); });
 
 /* ---- Joanna's tab: Angeline Quinto ---- */
 const JOANNA=[

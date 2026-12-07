@@ -165,14 +165,15 @@
     <button class="sbtn" id="showAllBtn" hidden>Show hidden</button>
     <button class="sbtn" id="recheckBtn" hidden>Re-check</button>
     <input id="dramaSearch" class="sinput" type="search" placeholder="Search dramas…" hidden>
-    <button class="sbtn" id="openWithBtn" title="Choose where dramas play">Opens in ▾</button></div>
+    <button class="sbtn" id="openWithBtn" title="Choose where dramas play">Opens in ▾</button>
+    <button class="sbtn" id="watchedBtn" hidden title="Dramas you've opened are hidden from the lists">Show watched</button></div>
   <div id="resume" class="resume" hidden></div>
   <div id="genreBar" class="genrebar" hidden><button class="sbtn" id="genreBack">‹ Back to browse</button><span class="gname"></span></div>
   <div id="rows" hidden></div>
   <div class="grid" id="grid"></div>
   <p class="hint">Works with a TV remote or keyboard: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>OK</kbd>/<kbd>Enter</kbd> to watch, <kbd>Back</kbd>/<kbd>Esc</kbd> to return. Number keys jump straight to a channel. When the app opens it checks every channel on your device and hides the ones that cannot play here; use <b>Show hidden</b> to see them anyway.</p>
 </main>
-<footer><span id="ver" style="float:right;opacity:.6">v4.0</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English 1+ hour full-length dramas from Jasmine Boardwalk Pictures, frogdrama, and Anise Stable Theater; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
+<footer><span id="ver" style="float:right;opacity:.6">v4.1</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English full-length dramas (45+ min) from Jasmine Boardwalk Pictures, frogdrama, Anise Stable Theater, ReelShort AI Dramas, ReelShort Romance Shows and Heavenly Inspire. Dramas you've opened, and ones that won't play where you are, are hidden from the lists; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
 
 <div id="probes" aria-hidden="true"></div>
 <div id="toast"></div>
@@ -261,7 +262,7 @@ function renderTabs(){
     const b = document.createElement("button");
     b.className="tab"; b.role="tab"; b.textContent=cat;
     b.setAttribute("aria-selected", cat===curCat);
-    b.onclick=()=>{curCat=cat; if(cat!=="AI Drama"){dramaGenre="";} renderTabs(); renderGrid(); focusCard(0); document.getElementById("dramaSearch").hidden=cat!=="AI Drama"; document.getElementById("openWithBtn").hidden=cat!=="AI Drama"; renderResume(); showDramaView(); if(cat==="AI Drama") setStatus(dramaStatus||"Loading drama catalog…"); else if(typeof refreshStatus==="function"&&CHANNELS.some(c=>c.id)) refreshStatus();};
+    b.onclick=()=>{curCat=cat; if(cat!=="AI Drama"){dramaGenre="";} renderTabs(); renderGrid(); focusCard(0); document.getElementById("dramaSearch").hidden=cat!=="AI Drama"; document.getElementById("openWithBtn").hidden=cat!=="AI Drama"; document.getElementById("watchedBtn").hidden=cat!=="AI Drama"||!watchedSet.size; renderResume(); showDramaView(); if(cat==="AI Drama") setStatus(dramaStatus||"Loading drama catalog…"); else if(typeof refreshStatus==="function"&&CHANNELS.some(c=>c.id)) refreshStatus();};
     tabs.appendChild(b);
   });
 }
@@ -272,7 +273,7 @@ function renderGrid(){
     const b=document.createElement(ch.ext?"a":"button");
     if(ch.ext){ b.href=ch.ext; b.target="_blank"; b.rel="noopener"; b.style.textDecoration="none"; b.style.display="block";
       b.addEventListener("click",ev=>{ ev.preventDefault(); openDrama(ch); }); }
-    b.className="card"+(ch.radio?" radio":"")+(ch.fm?" fm":"")+(ch.dm?" dm":"")+(ch.pick?" pickc":"")+(ch.chan?" chanc":"")+(ch.film?" dm filmc":""); b.dataset.i=CHANNELS.indexOf(ch);
+    b.className="card"+(ch.radio?" radio":"")+(ch.fm?" fm":"")+(ch.dm?" dm":"")+(ch.pick?" pickc":"")+(ch.chan?" chanc":"")+(ch.film?" dm filmc":""); b.dataset.i=CHANNELS.indexOf(ch); if(ch.dm) b.dataset.dm=ch.dm;
     b.innerHTML=`<span class="live">${ch.ext?"▶ AI DRAMA":ch.noEmbed?"NO EMBED":ch.film?(ch.film.list?"PLAYLIST":ch.film.pl?"SERIES · "+ch.film.pl.length+" EPS":ch.cat==="Joanna"?"VIDEO":"FILM"):ch.pick?"★ PICK":ch.chan?"CHANNEL":ch.dm?"AI DRAMA":ch.fm?"ON AIR":ch.radio?"RADIO":"● LIVE"}</span>
       <div class="tile" style="background:linear-gradient(135deg,${ch.c.join(",")})">${ch.logo?`<img class="logo" loading="lazy" src="${ch.logo}" alt="" onerror="this.remove()">`:""}${ch.dm?"":`<span>${ch.cat==="Joanna"&&!ch.logo?"♪ "+ch.n.split(" — ")[0]:ch.net}</span>`}</div>
       <div class="meta"><p class="name">${i+1}. ${ch.n}</p><p class="desc">${ch.d}</p></div>`;
@@ -769,7 +770,20 @@ function saveResume(list){ try{ localStorage.setItem(RESUME_KEY, JSON.stringify(
 function rememberDrama(ch){
   const list=loadResume().filter(x=>x.id!==ch.dm);
   list.unshift({id:ch.dm, n:ch.n, logo:ch.logo, url:ch.ext, t:Date.now()}); saveResume(list); renderResume();
+  markWatched(ch.dm);
 }
+/* ---- Watched dramas (every one you've opened) are hidden from the lists; "Show watched" brings them back.
+   They stay reachable from the Continue Watching row. ---- */
+const WATCHED_KEY="pinoytv-watched";
+const watchedSet=new Set((()=>{ try{ return JSON.parse(localStorage.getItem(WATCHED_KEY)||"null")||loadResume().map(r=>r.id); }catch(e){ return []; } })());
+let showWatched=false;
+function markWatched(id){
+  watchedSet.delete(id); watchedSet.add(id);
+  try{ localStorage.setItem(WATCHED_KEY, JSON.stringify([...watchedSet].slice(-3000))); }catch(e){}
+  if(!showWatched) document.querySelectorAll(`#rows .rail:not(.keep) [data-dm="${id}"], #grid [data-dm="${id}"]`).forEach(el=>el.remove());
+  updateDramaStatus();
+}
+document.getElementById("watchedBtn").onclick=()=>{ showWatched=!showWatched; applyDramaFilter(); updateDramaStatus(); };
 function renderResume(){
   const box=document.getElementById("resume"); const list=loadResume();
   if(!list.length||(curCat!=="AI Drama"&&curCat!=="All")){ box.hidden=true; return; }
@@ -795,7 +809,7 @@ const DRAMA_GENRES=[
 function dramaGenreOf(d){ for(const g of DRAMA_GENRES) if(g.re.test(d.n)) return g.name; return "More Dramas"; }
 function fmtDur(d){ const m=parseInt(d.d); return isNaN(m)?"":(m>=60?`${Math.floor(m/60)}h ${m%60}m`:`${m}m`); }
 function dramaCard(d,i,cls){
-  const a=document.createElement("a"); a.className="dcard "+(cls||""); a.href=d.ext; a.target="_blank"; a.rel="noopener"; a.dataset.i=CHANNELS.indexOf(d);
+  const a=document.createElement("a"); a.className="dcard "+(cls||""); a.href=d.ext; a.target="_blank"; a.rel="noopener"; a.dataset.i=CHANNELS.indexOf(d); a.dataset.dm=d.dm;
   a.innerHTML=`<div class="dthumb"><img loading="lazy" src="${d.logo}" alt="" onerror="this.remove()"><span class="dlen">${fmtDur(d)}</span></div>
     <div class="dtitle">${d.n}</div><div class="dmeta">${d.net}</div>`;
   a.addEventListener("click",ev=>{ ev.preventDefault(); openDrama(d); });
@@ -803,7 +817,7 @@ function dramaCard(d,i,cls){
 }
 function renderDramaRows(){
   const rows=document.getElementById("rows"); rows.innerHTML="";
-  const list=dramaAll; if(!list.length) return;
+  const list=dramaShown(); if(!list.length) return;
   // hero: newest title
   const h=list[0];
   const hero=document.createElement("section"); hero.className="hero";
@@ -813,7 +827,7 @@ function renderDramaRows(){
   hero.querySelector(".hbtn").addEventListener("click",ev=>{ ev.preventDefault(); openDrama(h); });
   rows.appendChild(hero);
   const groups=new Map([["Latest", list.slice(0,30)]]);
-  const resume=loadResume(); if(resume.length) groups.set("Continue Watching", resume.map(r=>list.find(d=>d.dm===r.id)).filter(Boolean));
+  const resume=loadResume(); if(resume.length) groups.set("Continue Watching", resume.map(r=>dramaAll.find(d=>d.dm===r.id&&!dramaGone.has(d.dm))).filter(Boolean));
   DRAMA_GENRES.forEach(g=>groups.set(g.name,[])); groups.set("More Dramas",[]);
   for(const d of list){ const g=dramaGenreOf(d); if(groups.get(g).length<40) groups.get(g).push(d); }
   for(const [name,items] of groups){
@@ -821,7 +835,7 @@ function renderDramaRows(){
     const sec=document.createElement("section"); sec.className="row";
     const total=name==="Latest"||name==="Continue Watching"?0:list.filter(d=>dramaGenreOf(d)===name).length;
     sec.innerHTML=`<h3>${name} ${total?`<button class="seeall" data-g="${name}">See all ${total} ›</button>`:""}</h3><div class="rail"></div>`;
-    const rail=sec.querySelector(".rail"); items.forEach((d,i)=>rail.appendChild(dramaCard(d,i)));
+    const rail=sec.querySelector(".rail"); if(name==="Continue Watching") rail.classList.add("keep"); items.forEach((d,i)=>rail.appendChild(dramaCard(d,i)));
     if(total>items.length){ const more=document.createElement("button"); more.className="dcard dmore"; more.innerHTML=`<div class="dthumb"><span>+${total-items.length} more</span></div><div class="dtitle">See all ${name}</div>`; more.onclick=()=>openGenre(name); rail.appendChild(more); }
     const sa=sec.querySelector(".seeall"); if(sa) sa.onclick=()=>openGenre(name);
     rows.appendChild(sec);
@@ -835,10 +849,49 @@ function showDramaView(){
   if(isDrama){ resume.hidden=true; if(browsing) renderDramaRows(); }
 }
 
-/* ---- AI Drama catalog: Jasmine Boardwalk Pictures, frogdrama, and Anise Stable Theater on Dailymotion (> 1 hour).
+/* ---- AI Drama catalog: English full-length dramas from these Dailymotion channels (built by tools/build_catalog.py).
    Tapping a card goes through openDrama: in-app player or a browser, per "Opens in". ---- */
-const DM_SOURCES=[{file:"jasmine.json",owner:"Jasmine Boardwalk Pictures"},{file:"frogdrama.json",owner:"frogdrama"},{file:"anise.json",owner:"Anise Stable Theater"}];
-let dramaAll=[], dramaQuery="", dramaGenre="";
+const DM_SOURCES=[{file:"jasmine.json",owner:"Jasmine Boardwalk Pictures"},{file:"frogdrama.json",owner:"frogdrama"},{file:"anise.json",owner:"Anise Stable Theater"},
+  {file:"reelshort-ai.json",owner:"ReelShort AI Dramas"},{file:"reelshort-romance.json",owner:"ReelShort Romance Shows"},{file:"heavenlyinspire.json",owner:"Heavenly Inspire"}];
+let dramaAll=[], dramaQuery="", dramaGenre="", dramaGone=new Set();
+const dramaShown=()=>dramaAll.filter(d=>!dramaGone.has(d.dm)&&(showWatched||!watchedSet.has(d.dm)));
+function updateDramaStatus(){
+  const b=document.getElementById("watchedBtn"), w=dramaAll.filter(d=>watchedSet.has(d.dm)&&!dramaGone.has(d.dm)).length;
+  b.hidden=curCat!=="AI Drama"||!w; b.textContent=showWatched?`Hide watched (${w})`:`Show watched (${w})`;
+  if(!dramaAll.length) return;
+  if(dramaQuery.trim()){ setDramaStatus(`${CHANNELS.filter(c=>c.dm).length} matches`); return; }
+  const parts=[`${dramaShown().length} dramas · tap one to watch`];
+  if(w&&!showWatched) parts.push(`${w} watched hidden`);
+  if(dramaGone.size) parts.push(`${dramaGone.size} unavailable here hidden`);
+  setDramaStatus(parts.join(" · "));
+}
+/* ---- Hide dramas that won't play for this viewer: deleted, made private, or blocked in their country.
+   Asks Dailymotion's public API from this device (it knows the viewer's country), at most every 12 hours. ---- */
+const AVAIL_KEY="pinoytv-avail-v1";
+function geoBlocked(g,cc){
+  if(!cc||!Array.isArray(g)||g.length<2) return false;
+  const [mode,...list]=g.map(x=>String(x).toLowerCase());
+  return mode==="allow"?!list.includes(cc):mode==="deny"?list.includes(cc):false;
+}
+async function checkAvailability(){
+  let cache=null; try{ cache=JSON.parse(localStorage.getItem(AVAIL_KEY)||"null"); }catch(e){}
+  if(cache){ dramaGone=new Set(cache.gone); applyDramaFilter(); updateDramaStatus(); }
+  if(cache&&Date.now()-cache.t<12*3600e3) return;
+  let cc=""; try{ const l=await (await fetch("https://api.dailymotion.com/locale")).json(); cc=((l.locale||"").split("_")[1]||"").toLowerCase(); }catch(e){}
+  const ids=dramaAll.map(d=>d.dm), gone=[], batches=[]; let failed=0;
+  for(let i=0;i<ids.length;i+=100) batches.push(ids.slice(i,i+100));
+  const work=async()=>{ for(let b;(b=batches.shift());){
+    try{ const r=await fetch(`https://api.dailymotion.com/videos?ids=${b.join(",")}&limit=100&fields=id,private,password_protected,geoblocking`);
+      if(!r.ok) throw new Error(r.status); const j=await r.json(); const got=new Map((j.list||[]).map(v=>[v.id,v]));
+      for(const id of b){ const v=got.get(id); if(!v||v.private||v.password_protected||geoBlocked(v.geoblocking,cc)) gone.push(id); }
+    }catch(e){ failed++; b.forEach(id=>{ if(dramaGone.has(id)) gone.push(id); }); }   // couldn't check: keep what we knew
+  } };
+  await Promise.all([work(),work(),work(),work()]);
+  if(failed&&failed*100>=ids.length) return;   // offline or API down: don't touch anything
+  dramaGone=new Set(gone);
+  try{ localStorage.setItem(AVAIL_KEY, JSON.stringify({t:Date.now(), cc, gone})); }catch(e){}
+  applyDramaFilter(); updateDramaStatus();
+}
 async function loadDramaCatalog(){
   if(!canEmbed) return;
   const all=[]; const errs=[];
@@ -850,12 +903,14 @@ async function loadDramaCatalog(){
   }
   all.sort((a,b)=>b.created-a.created); dramaAll=all;
   applyDramaFilter();
-  setDramaStatus(all.length?`${all.length} dramas · tap one to watch${errs.length?" · "+errs.join("; "):""}`:"Couldn't load the drama catalog ("+errs.join("; ")+").");
+  if(!all.length){ setDramaStatus("Couldn't load the drama catalog ("+errs.join("; ")+")."); return; }
+  updateDramaStatus(); if(errs.length) setDramaStatus(dramaStatus+" · "+errs.join("; "));
+  checkAvailability();
 }
 function applyDramaFilter(){
   for(let i=CHANNELS.length-1;i>=0;i--) if(CHANNELS[i].dm) CHANNELS.splice(i,1);
   const q=dramaQuery.trim().toLowerCase();
-  let list=dramaGenre?dramaAll.filter(d=>dramaGenreOf(d)===dramaGenre):dramaAll;
+  const base=dramaShown(); let list=dramaGenre?base.filter(d=>dramaGenreOf(d)===dramaGenre):base;
   if(q) list=list.filter(d=>d.n.toLowerCase().includes(q));
   CHANNELS.push(...list); renderGrid(); markCards(); if(typeof showDramaView==="function") showDramaView();
   const back=document.getElementById("genreBar");
@@ -864,8 +919,7 @@ function applyDramaFilter(){
 }
 function openGenre(name){ dramaGenre=name; dramaQuery=""; document.getElementById("dramaSearch").value=""; applyDramaFilter(); window.scrollTo({top:0}); focusCard(0); }
 function closeGenre(){ dramaGenre=""; applyDramaFilter(); }
-document.getElementById("dramaSearch").addEventListener("input",e=>{ dramaQuery=e.target.value; applyDramaFilter();
-  setDramaStatus(dramaQuery?`${CHANNELS.filter(c=>c.dm).length} matches`:`${dramaAll.length} dramas · tap one to watch`); });
+document.getElementById("dramaSearch").addEventListener("input",e=>{ dramaQuery=e.target.value; applyDramaFilter(); updateDramaStatus(); });
 
 /* ---- Joanna's tab: Angeline Quinto ---- */
 const JOANNA=[

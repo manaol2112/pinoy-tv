@@ -174,7 +174,7 @@
   <div class="grid" id="grid"></div>
   <p class="hint">Works with a TV remote or keyboard: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>OK</kbd>/<kbd>Enter</kbd> to watch, <kbd>Back</kbd>/<kbd>Esc</kbd> to return. Number keys jump straight to a channel. When the app opens it checks every channel on your device and hides the ones that cannot play here; use <b>Show hidden</b> to see them anyway.</p>
 </main>
-<footer><span id="ver" style="float:right;opacity:.6">v4.2</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English full-length dramas (45+ min) from Jasmine Boardwalk Pictures, frogdrama, Anise Stable Theater, ReelShort AI Dramas, ReelShort Romance Shows and Heavenly Inspire. Dramas you've opened, and ones that won't play where you are, are hidden from the lists; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
+<footer><span id="ver" style="float:right;opacity:.6">v4.3</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English full-length dramas (45+ min) from Jasmine Boardwalk Pictures, frogdrama, Anise Stable Theater, ReelShort AI Dramas, ReelShort Romance Shows and Heavenly Inspire. Dramas you've opened, and ones that won't play where you are, are hidden from the lists; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
 
 <div id="probes" aria-hidden="true"></div>
 <div id="toast"></div>
@@ -686,6 +686,14 @@ function extBrowser(){ const p=getOpenWith(); return BROWSERS.find(x=>x.id===(p&
 function updateOpenWithBtn(){ const b=document.getElementById("openWithBtn"); if(!b) return; const p=dramaPlace();
   b.textContent="Opens in: "+(p==="app"?"Pinoy TV":BROWSERS.find(x=>x.id===p).name)+" ▾"; }
 let toastT; function toast(msg,ms){ const t=document.getElementById("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),ms||2500); }
+// Open a link in a new tab and never replace Pinoy TV's own tab. (window.open with "noopener" always returns null,
+// which used to look like a failure and made us load the link here too.) Only the home-screen app loads it in place,
+// because iOS shows that as a sheet over the app rather than replacing it.
+function openNewTab(url){
+  const w=window.open(url,"_blank"); if(w){ try{ w.opener=null; }catch(e){} return; }
+  if(navigator.standalone===true||matchMedia("(display-mode: standalone)").matches){ location.href=url; return; }
+  toast("Your browser blocked the new tab. Allow pop-ups for this site and try again",4500);
+}
 function launchIn(br,url){
   const ua=navigator.userAgent;
   const isIOS=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
@@ -698,10 +706,10 @@ function launchIn(br,url){
     document.addEventListener("visibilitychange",onHide,{once:true}); window.addEventListener("pagehide",onHide,{once:true}); window.addEventListener("blur",onHide,{once:true});
     location.href="x-safari-"+url;
     setTimeout(()=>{ document.removeEventListener("visibilitychange",onHide);
-      if(!left){ window.open(url,"_blank","noopener")||(location.href=url); toast("For no ads, tap Share › Open in Safari",5000); } },1500);
+      if(!left){ openNewTab(url); toast("For no ads, tap Share › Open in Safari",5000); } },1500);
     return;
   }
-  if(br.id==="default"||(!isIOS&&!isAndroid)){ const w=window.open(url,"_blank","noopener"); if(!w) location.href=url; return; }
+  if(br.id==="default"||(!isIOS&&!isAndroid)){ openNewTab(url); return; }
   toast("Opening in "+br.name+"…");
   if(isAndroid){
     const u=url.replace(/^https?:\/\//,"");
@@ -712,7 +720,7 @@ function launchIn(br,url){
   let left=false; const onHide=()=>{left=true};
   document.addEventListener("visibilitychange",onHide,{once:true}); window.addEventListener("pagehide",onHide,{once:true}); window.addEventListener("blur",onHide,{once:true});
   const t=Date.now(); location.href=br.ios(url);
-  setTimeout(()=>{ document.removeEventListener("visibilitychange",onHide); if(!left&&Date.now()-t<2500){ setOpenWith("default"); toast(br.name+" isn't installed — using your default browser (change under \"Opens in\")",3500); window.open(url,"_blank","noopener")||(location.href=url); } },1500);
+  setTimeout(()=>{ document.removeEventListener("visibilitychange",onHide); if(!left&&Date.now()-t<2500){ setOpenWith("default"); toast(br.name+" isn't installed — using your default browser (change under \"Opens in\")",3500); openNewTab(url); } },1500);
 }
 function openExternal(url){ launchIn(extBrowser(),url); }   // Android/iOS fall back to the default browser if the chosen one isn't installed
 function openDrama(d){

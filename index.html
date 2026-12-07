@@ -166,6 +166,7 @@
     <button class="sbtn" id="recheckBtn" hidden>Re-check</button>
     <input id="dramaSearch" class="sinput" type="search" placeholder="Search dramas…" hidden>
     <button class="sbtn" id="openWithBtn" title="Choose where dramas play">Opens in ▾</button>
+    <button class="sbtn" id="moreShortsBtn" title="Other sites with AI dramas (open in your browser)">More AI Shorts ↗</button>
     <button class="sbtn" id="watchedBtn" hidden title="Dramas you've opened are hidden from the lists">Show watched</button></div>
   <div id="resume" class="resume" hidden></div>
   <div id="genreBar" class="genrebar" hidden><button class="sbtn" id="genreBack">‹ Back to browse</button><span class="gname"></span></div>
@@ -173,7 +174,7 @@
   <div class="grid" id="grid"></div>
   <p class="hint">Works with a TV remote or keyboard: <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> to move, <kbd>OK</kbd>/<kbd>Enter</kbd> to watch, <kbd>Back</kbd>/<kbd>Esc</kbd> to return. Number keys jump straight to a channel. When the app opens it checks every channel on your device and hides the ones that cannot play here; use <b>Show hidden</b> to see them anyway.</p>
 </main>
-<footer><span id="ver" style="float:right;opacity:.6">v4.1</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English full-length dramas (45+ min) from Jasmine Boardwalk Pictures, frogdrama, Anise Stable Theater, ReelShort AI Dramas, ReelShort Romance Shows and Heavenly Inspire. Dramas you've opened, and ones that won't play where you are, are hidden from the lists; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
+<footer><span id="ver" style="float:right;opacity:.6">v4.2</span>TV and TeleRadyo channels are the broadcasters' own free, official livestreams. AM/FM stations come from the open Radio Browser directory (the same public station list many radio apps use) and play as audio inside this app. AI Films are curated from Hollywood.ai's free showcase and play from each creator's own YouTube upload; series play all episodes in order. AI Drama is a browsable catalog of English full-length dramas (45+ min) from Jasmine Boardwalk Pictures, frogdrama, Anise Stable Theater, ReelShort AI Dramas, ReelShort Romance Shows and Heavenly Inspire. Dramas you've opened, and ones that won't play where you are, are hidden from the lists; they open where an ad blocker can stop Dailymotion's ads: Safari on iPhone/iPad (with uBlock Origin Lite), Firefox elsewhere (with uBlock Origin), or right inside the app when you're already in Firefox. Change it under "Opens in". When a network isn't broadcasting live, you'll see its latest stream or a "not live" notice. Networks decide where their streams can play, so some may be unavailable outside the Philippines or outside YouTube; the app marks those for you.</footer>
 
 <div id="probes" aria-hidden="true"></div>
 <div id="toast"></div>
@@ -262,7 +263,7 @@ function renderTabs(){
     const b = document.createElement("button");
     b.className="tab"; b.role="tab"; b.textContent=cat;
     b.setAttribute("aria-selected", cat===curCat);
-    b.onclick=()=>{curCat=cat; if(cat!=="AI Drama"){dramaGenre="";} renderTabs(); renderGrid(); focusCard(0); document.getElementById("dramaSearch").hidden=cat!=="AI Drama"; document.getElementById("openWithBtn").hidden=cat!=="AI Drama"; document.getElementById("watchedBtn").hidden=cat!=="AI Drama"||!watchedSet.size; renderResume(); showDramaView(); if(cat==="AI Drama") setStatus(dramaStatus||"Loading drama catalog…"); else if(typeof refreshStatus==="function"&&CHANNELS.some(c=>c.id)) refreshStatus();};
+    b.onclick=()=>{curCat=cat; if(cat!=="AI Drama"){dramaGenre="";} renderTabs(); renderGrid(); focusCard(0); document.getElementById("dramaSearch").hidden=cat!=="AI Drama"; document.getElementById("openWithBtn").hidden=cat!=="AI Drama"; document.getElementById("moreShortsBtn").hidden=cat!=="AI Drama"; document.getElementById("watchedBtn").hidden=cat!=="AI Drama"||!watchedSet.size; renderResume(); showDramaView(); if(cat==="AI Drama") setStatus(dramaStatus||"Loading drama catalog…"); else if(typeof refreshStatus==="function"&&CHANNELS.some(c=>c.id)) refreshStatus();};
     tabs.appendChild(b);
   });
 }
@@ -732,6 +733,19 @@ function showChooser(url){
   sh.querySelector(".sheetbtn").focus();
 }
 document.getElementById("openWithBtn").onclick=()=>showChooser(null);
+/* ---- More AI Shorts: plain links to other sites; they open in the browser (Safari on iPhone/iPad), nothing is shown in the app ---- */
+const MORE_SHORTS=[{name:"DramaFren", url:"https://v2.dramafren.org/"},{name:"ReelFren", url:"https://reelfren.net/"}];
+document.getElementById("moreShortsBtn").onclick=()=>{
+  const sh=document.getElementById("sheet");
+  sh.innerHTML=`<div class="sheetbox" role="dialog" aria-label="More AI Shorts"><div class="sheett">More AI Shorts</div>
+    ${MORE_SHORTS.map((x,i)=>`<button class="sheetbtn" data-i="${i}">${x.name} ↗</button>`).join("")}
+    <button class="sheetbtn ghost" id="sheetCancel">Cancel</button></div>`;
+  sh.hidden=false;
+  sh.querySelectorAll(".sheetbtn[data-i]").forEach(b=>b.onclick=()=>{ sh.hidden=true; openExternal(MORE_SHORTS[+b.dataset.i].url); });
+  document.getElementById("sheetCancel").onclick=()=>{ sh.hidden=true; };
+  sh.onclick=ev=>{ if(ev.target===sh) sh.hidden=true; };
+  sh.querySelector(".sheetbtn").focus();
+};
 document.getElementById("genreBack").onclick=closeGenre;
 updateOpenWithBtn();
 
